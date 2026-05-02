@@ -1,20 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
+// Handle GET request - Pakasir may verify callback URL with GET
+export async function GET() {
+  return NextResponse.json({ status: 'ok', message: 'Pakasir callback endpoint is active' });
+}
+
+// Handle POST callback from Pakasir
 export async function POST(request: NextRequest) {
   try {
-    let body: { invoice?: string; status?: string; order_id?: string };
+    let body: { invoice?: string; status?: string; order_id?: string; reference?: string };
     try {
       body = await request.json();
     } catch {
+      console.error('[Pakasir Callback] Invalid request body');
       return NextResponse.json(
         { error: 'Invalid request body' },
         { status: 400 }
       );
     }
 
-    // Support both { invoice, status } and { order_id, status } formats
-    const invoice = body.invoice || body.order_id;
+    // Support multiple formats:
+    // 1. { invoice, status } - standard format
+    // 2. { order_id, status } - alternative format  
+    // 3. { reference, status } - another alternative
+    const invoice = body.invoice || body.order_id || body.reference;
     const { status } = body;
 
     console.log('[Pakasir Callback] Received:', { invoice, status, raw: body });
@@ -45,7 +55,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: 'Already processed' });
     }
 
-    if (status === 'SUCCESS') {
+    if (status === 'SUCCESS' || status === 'PAID') {
       console.log('[Pakasir Callback] Payment SUCCESS for invoice:', invoice);
 
       // Find first undelivered account for this product (FIFO)
@@ -96,7 +106,7 @@ export async function POST(request: NextRequest) {
         data: { status: 'FAILED' },
       });
     } else {
-      console.log('[Pakasir Callback] Unknown status:', status, 'for invoice:', invoice);
+      console.log('[Pakasir Callback] Unknown/unhandled status:', status, 'for invoice:', invoice);
     }
 
     return NextResponse.json({ success: true });

@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Loader2, ShoppingCart } from 'lucide-react'
+import { Loader2, ShoppingCart, AlertCircle } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 
 export default function PurchaseDialog() {
@@ -48,13 +48,29 @@ export default function PurchaseDialog() {
 
       const data = await res.json()
 
+      console.log('[PurchaseDialog] Transaction create response:', data)
+
       if (!res.ok) {
+        // Handle QRIS not generated specifically
+        if (data.code === 'QRIS_NOT_GENERATED') {
+          throw new Error('QR Code gagal dibuat. Pastikan Project Slug & API Key Pakasir sudah dikonfigurasi di Admin Panel → Settings.')
+        }
         throw new Error(data.error || 'Gagal membuat transaksi')
       }
 
+      // Double-check: qr_url MUST exist in response
+      if (!data.qrUrl && !data.qr_url) {
+        throw new Error('QRIS not generated. Server did not return payment QR code.')
+      }
+
+      // CRITICAL: Capture qr_url from API response (check both naming conventions)
+      const qrUrl = data.qrUrl || data.qr_url || data.qrUrl || ''
+
+      console.log('[PurchaseDialog] Extracted QR URL:', qrUrl)
+
       setPaymentData({
         invoice: data.invoice,
-        qrUrl: data.qrUrl || '',
+        qrUrl: qrUrl,
         amount: data.amount,
         productName: data.productName || selectedProduct.name,
         status: data.status || 'PENDING',
@@ -65,7 +81,8 @@ export default function PurchaseDialog() {
       setPhone('')
       setPage('payment')
 
-      toast({ title: 'Berhasil!', description: 'Transaksi berhasil dibuat' })
+      // QR URL is guaranteed at this point (validated above)
+      toast({ title: 'Berhasil!', description: 'QRIS pembayaran sudah siap, silakan scan' })
     } catch (error: any) {
       toast({
         title: 'Gagal',
@@ -158,9 +175,10 @@ export default function PurchaseDialog() {
             </Button>
           </form>
 
-          <p className="text-xs text-center text-muted-foreground">
-            Pembayaran melalui QRIS • Otomatis diproses setelah pembayaran
-          </p>
+          <div className="flex items-start gap-2 text-xs text-muted-foreground p-2 rounded-lg bg-muted/30">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>Pembayaran melalui QRIS. Setelah klik Bayar, QR Code akan otomatis muncul di halaman berikutnya.</span>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

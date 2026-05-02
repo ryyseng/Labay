@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAppStore } from './store'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { Copy, Check, RefreshCw, QrCode, ChevronLeft, Clock, ShieldCheck, Mail, Key, FileText } from 'lucide-react'
+import { Copy, Check, RefreshCw, QrCode, ChevronLeft, Clock, ShieldCheck, Mail, Key, FileText, AlertCircle, Loader2 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useToast } from '@/hooks/use-toast'
 
@@ -18,6 +18,7 @@ export default function PaymentPage() {
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [countdown, setCountdown] = useState(900) // 15 minutes
   const { toast } = useToast()
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const formatPrice = (price: number) => {
     return `Rp ${price.toLocaleString('id-ID')}`
@@ -34,14 +35,23 @@ export default function PaymentPage() {
       })
       const data = await res.json()
 
-      if (data.transaction) {
-        setStatus(data.transaction.status)
-        if (data.transaction.status === 'SUCCESS' && data.account) {
+      if (!res.ok) {
+        console.error('[PaymentPage] Check status error:', data)
+        return
+      }
+
+      console.log('[PaymentPage] Check status response:', data)
+
+      // API returns FLAT object, NOT nested under "transaction"
+      // Response: { invoice, status, amount, qrUrl, product, account, ... }
+      if (data.status) {
+        setStatus(data.status)
+        if (data.status === 'SUCCESS' && data.account) {
           setAccount(data.account)
         }
       }
-    } catch {
-      // silently fail
+    } catch (err) {
+      console.error('[PaymentPage] Check status failed:', err)
     } finally {
       setChecking(false)
     }
@@ -50,8 +60,10 @@ export default function PaymentPage() {
   // Auto-poll every 5 seconds
   useEffect(() => {
     if (status === 'SUCCESS') return
-    const interval = setInterval(checkStatus, 5000)
-    return () => clearInterval(interval)
+    pollingRef.current = setInterval(checkStatus, 5000)
+    return () => {
+      if (pollingRef.current) clearInterval(pollingRef.current)
+    }
   }, [checkStatus, status])
 
   // Countdown timer
@@ -92,7 +104,7 @@ export default function PaymentPage() {
     )
   }
 
-  // Success State
+  // Success State - Account Delivered
   if (status === 'SUCCESS' && account) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-lg">
@@ -212,17 +224,44 @@ export default function PaymentPage() {
               </Button>
             </div>
 
-            {/* QR Code */}
+            {/* QR Code - MUST display dynamically */}
             <div className="flex justify-center p-4">
               {paymentData.qrUrl ? (
-                <div className="bg-white p-3 rounded-xl shadow-sm">
-                  <img src={paymentData.qrUrl} alt="QRIS Code" width={220} height={220} className="rounded" />
-                </div>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.3 }}
+                  className="bg-white p-3 rounded-xl shadow-sm"
+                >
+                  <img
+                    src={paymentData.qrUrl}
+                    alt="QRIS Payment Code"
+                    width={220}
+                    height={220}
+                    className="rounded"
+                    onError={(e) => {
+                      console.error('[PaymentPage] QR image failed to load:', paymentData.qrUrl)
+                      const target = e.target as HTMLImageElement
+                      target.style.display = 'none'
+                      target.parentElement!.innerHTML = `
+                        <div class="w-[220px] h-[220px] flex items-center justify-center text-red-500 text-sm text-center p-4">
+                          <div>
+                            <p class="font-semibold">Gagal memuat QR Code</p>
+                            <p class="text-xs mt-1 text-red-400">Cek koneksi internet atau refresh halaman</p>
+                          </div>
+                        </div>
+                      `
+                    }}
+                  />
+                </motion.div>
               ) : (
-                <div className="w-[220px] h-[220px] bg-muted rounded-xl flex items-center justify-center">
-                  <div className="text-center">
-                    <QrCode className="h-12 w-12 mx-auto text-muted-foreground/30 mb-2" />
-                    <p className="text-xs text-muted-foreground">QR Code akan muncul<br />setelah pembayaran dibuat</p>
+                <div className="w-[220px] h-[220px] rounded-xl border-2 border-dashed border-amber-300 dark:border-amber-700 flex items-center justify-center bg-amber-50/50 dark:bg-amber-950/20">
+                  <div className="text-center p-4">
+                    <AlertCircle className="h-10 w-10 mx-auto text-amber-500 mb-2" />
+                    <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">QR Code Belum Tersedia</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Pastikan API Key Pakasir sudah dikonfigurasi di Admin Panel
+                    </p>
                   </div>
                 </div>
               )}
@@ -243,8 +282,14 @@ export default function PaymentPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">Status:</span>
-                <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800">
-                  {status === 'PENDING' ? 'Menunggu Pembayaran' : status}
+                <Badge variant="outline" className={`${
+                  status === 'PENDING'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800'
+                    : status === 'SUCCESS'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800'
+                    : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800'
+                }`}>
+                  {status === 'PENDING' ? 'Menunggu Pembayaran' : status === 'SUCCESS' ? 'Berhasil' : status}
                 </Badge>
               </div>
               <Button
@@ -257,6 +302,12 @@ export default function PaymentPage() {
                 <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
                 Cek Status
               </Button>
+            </div>
+
+            {/* Auto-refresh indicator */}
+            <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              <span>Cek status otomatis setiap 5 detik</span>
             </div>
 
             {/* Instructions */}

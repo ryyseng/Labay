@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import { Search, Copy, Check, QrCode, ChevronLeft, Mail, Key, FileText, AlertCircle, Loader2 } from 'lucide-react'
+import { Search, Copy, Check, QrCode, ChevronLeft, Mail, Key, FileText, AlertCircle, Loader2, Clock } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useToast } from '@/hooks/use-toast'
 
@@ -180,7 +180,7 @@ export default function CheckTransactionPage() {
               {result.status === 'SUCCESS' && account && (
                 <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 space-y-3">
                   <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                    ✅ Akun Anda
+                    Akun Anda
                   </p>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between bg-white dark:bg-background p-2 rounded border">
@@ -209,7 +209,7 @@ export default function CheckTransactionPage() {
                         </div>
                         <Button variant="ghost" size="sm" onClick={() => copyToClipboard(account.keterangan!, 'Keterangan')} className="shrink-0 h-7 w-7 p-0">
                           {copiedField === 'Keterangan' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                          </Button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -220,13 +220,26 @@ export default function CheckTransactionPage() {
               {result.status === 'PENDING' && result.qrUrl && (
                 <div className="text-center p-4 rounded-lg bg-amber-50 dark:bg-amber-950/30">
                   <p className="text-sm font-semibold text-amber-700 dark:text-amber-400 mb-3">
-                    ⏳ Menunggu Pembayaran
+                    Menunggu Pembayaran
                   </p>
                   <div className="inline-block bg-white p-3 rounded-xl">
-                    <img src={result.qrUrl} alt="QRIS Code" width={200} height={200} className="rounded" />
+                      <img src={result.qrUrl} alt="QRIS Code" width={200} height={200} className="rounded" />
                   </div>
                   <p className="text-xs text-muted-foreground mt-3">
                     Scan QR code untuk menyelesaikan pembayaran
+                  </p>
+                </div>
+              )}
+
+              {/* Pending but no QR */}
+              {result.status === 'PENDING' && !result.qrUrl && (
+                <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/30 text-center">
+                  <Clock className="h-8 w-8 mx-auto text-amber-500 mb-2" />
+                  <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">
+                    Menunggu Pembayaran
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    QR Code belum tersedia. Hubungi admin untuk informasi pembayaran.
                   </p>
                 </div>
               )}

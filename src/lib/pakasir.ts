@@ -1,11 +1,10 @@
-import crypto from 'crypto';
 import { db } from './db';
 
-// Pakasir API configuration from database settings
+// Pakasir API configuration from database settings (SIMPLIFIED: only project_slug + api_key)
 export async function getPakasirConfig() {
   const settings = await db.setting.findMany({
     where: {
-      key: { in: ['pakasir_api_key', 'pakasir_merchant_id', 'pakasir_callback_url', 'pakasir_secret_key'] }
+      key: { in: ['pakasir_project_slug', 'pakasir_api_key', 'pakasir_callback_url'] }
     }
   });
   
@@ -15,14 +14,13 @@ export async function getPakasirConfig() {
   }
   
   return {
+    projectSlug: config.pakasir_project_slug || '',
     apiKey: config.pakasir_api_key || '',
-    merchantId: config.pakasir_merchant_id || '',
     callbackUrl: config.pakasir_callback_url || '',
-    secretKey: config.pakasir_secret_key || '',
   };
 }
 
-// Create a transaction on Pakasir
+// Create a transaction on Pakasir (QRIS automatic)
 export async function createPakasirTransaction(params: {
   amount: number;
   customerName: string;
@@ -32,10 +30,22 @@ export async function createPakasirTransaction(params: {
   const config = await getPakasirConfig();
   
   if (!config.apiKey) {
-    throw new Error('Pakasir API key not configured');
+    throw new Error('Pakasir API key not configured. Please set it in Admin Panel → Settings.');
+  }
+
+  if (!config.projectSlug) {
+    throw new Error('Pakasir Project Slug not configured. Please set it in Admin Panel → Settings.');
   }
 
   const callbackUrl = config.callbackUrl || `${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/pakasir/callback`;
+
+  console.log('[Pakasir] Creating transaction:', {
+    project: config.projectSlug,
+    amount: params.amount,
+    method: 'qris',
+    order_id: params.orderId,
+    callback_url: callbackUrl,
+  });
 
   const response = await fetch('https://pakasir.com/api/transaction', {
     method: 'POST',
@@ -44,33 +54,25 @@ export async function createPakasirTransaction(params: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
+      project: config.projectSlug,
       amount: params.amount,
       method: 'qris',
+      order_id: params.orderId,
       customer_name: params.customerName,
       customer_phone: params.customerPhone,
-      order_id: params.orderId,
       callback_url: callbackUrl,
     }),
   });
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error('Pakasir API error:', errorText);
-    throw new Error(`Pakasir API error: ${response.status}`);
+    console.error('[Pakasir] API error:', response.status, errorText);
+    throw new Error(`Pakasir API error: ${response.status} - ${errorText}`);
   }
 
   const data = await response.json();
+  console.log('[Pakasir] Transaction created:', JSON.stringify(data));
   return data;
-}
-
-// Verify webhook signature
-export function verifyPakasirWebhook(payload: string, signature: string, secretKey: string): boolean {
-  if (!secretKey) return true; // Skip verification if no secret key configured
-  const expectedSignature = crypto
-    .createHmac('sha256', secretKey)
-    .update(payload)
-    .digest('hex');
-  return signature === expectedSignature;
 }
 
 // Generate unique invoice number

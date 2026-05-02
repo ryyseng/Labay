@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 
 export async function POST(request: NextRequest) {
   try {
-    let body: { invoice?: string; status?: string };
+    let body: { invoice?: string; status?: string; order_id?: string };
     try {
       body = await request.json();
     } catch {
@@ -13,9 +13,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { invoice, status } = body;
+    // Support both { invoice, status } and { order_id, status } formats
+    const invoice = body.invoice || body.order_id;
+    const { status } = body;
 
-    console.log('[Pakasir Callback] Received:', { invoice, status });
+    console.log('[Pakasir Callback] Received:', { invoice, status, raw: body });
 
     if (!invoice || !status) {
       console.log('[Pakasir Callback] Missing invoice or status');
@@ -35,6 +37,12 @@ export async function POST(request: NextRequest) {
         { error: 'Transaction not found' },
         { status: 404 }
       );
+    }
+
+    // Skip if already processed as SUCCESS
+    if (transaction.status === 'SUCCESS') {
+      console.log('[Pakasir Callback] Already processed:', invoice);
+      return NextResponse.json({ success: true, message: 'Already processed' });
     }
 
     if (status === 'SUCCESS') {
@@ -68,7 +76,7 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        console.log('[Pakasir Callback] Account delivered:', account.id, 'to transaction:', transaction.id);
+        console.log('[Pakasir Callback] Account delivered:', account.email, '→ invoice:', invoice);
       } else {
         // No account available - still mark as SUCCESS, admin will handle
         await db.transaction.update({
@@ -78,10 +86,10 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        console.log('[Pakasir Callback] No account available for product:', transaction.productId, '- Admin needs to handle manually');
+        console.log('[Pakasir Callback] WARNING: No account available for product:', transaction.productId, '- Admin needs to handle manually');
       }
-    } else if (status === 'FAILED') {
-      console.log('[Pakasir Callback] Payment FAILED for invoice:', invoice);
+    } else if (status === 'FAILED' || status === 'EXPIRED' || status === 'CANCELLED') {
+      console.log('[Pakasir Callback] Payment', status, 'for invoice:', invoice);
 
       await db.transaction.update({
         where: { id: transaction.id },

@@ -70,11 +70,15 @@ export async function POST(request: NextRequest) {
         customerPhone,
         orderId: invoice,
       });
-      qrUrl = pakasirResult.qr_url || pakasirResult.qrUrl || null;
-      pakasirRef = pakasirResult.reference || pakasirResult.ref || null;
-    } catch (err) {
-      console.error('Pakasir transaction creation failed:', err);
-      // Continue without QR - transaction will be PENDING
+      // Pakasir response: { success: true, data: { invoice, qr_url, status } }
+      const pakasirData = pakasirResult.data || pakasirResult;
+      qrUrl = pakasirData.qr_url || pakasirData.qrUrl || null;
+      pakasirRef = pakasirData.invoice || pakasirData.reference || pakasirData.ref || null;
+      console.log('[Transaction Create] Pakasir QR URL:', qrUrl);
+    } catch (err: any) {
+      console.error('[Transaction Create] Pakasir failed:', err?.message || err);
+      // Continue without QR - transaction will be PENDING without QR
+      // User can still check transaction status later
     }
 
     // Create transaction in DB

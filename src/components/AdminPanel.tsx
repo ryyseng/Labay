@@ -1014,10 +1014,9 @@ function SettingsTab({ token }: { token: string }) {
   ]
 
   const pakasirFields = [
-    { key: 'pakasir_api_key', label: 'API Key', placeholder: '' },
-    { key: 'pakasir_merchant_id', label: 'Merchant ID', placeholder: '' },
-    { key: 'pakasir_callback_url', label: 'Callback URL', placeholder: '' },
-    { key: 'pakasir_secret_key', label: 'Secret Key', placeholder: '' },
+    { key: 'pakasir_project_slug', label: 'Project Slug', placeholder: 'your_project_slug' },
+    { key: 'pakasir_api_key', label: 'API Key', placeholder: 'your_api_key' },
+    { key: 'pakasir_callback_url', label: 'Callback URL', placeholder: 'https://yourdomain.com/api/pakasir/callback' },
   ]
 
   return (
@@ -1041,7 +1040,8 @@ function SettingsTab({ token }: { token: string }) {
       <Separator />
 
       <div>
-        <h3 className="font-semibold mb-3">Pengaturan Pakasir (QRIS)</h3>
+        <h3 className="font-semibold mb-1">💳 Konfigurasi Pakasir (QRIS Payment)</h3>
+        <p className="text-xs text-muted-foreground mb-3">Hanya butuh Project Slug & API Key. Callback URL opsional (otomatis jika dikosongkan).</p>
         <div className="space-y-3">
           {pakasirFields.map(field => (
             <div key={field.key} className="space-y-1.5">
@@ -1050,7 +1050,7 @@ function SettingsTab({ token }: { token: string }) {
                 value={settingsMap[field.key] || ''}
                 onChange={e => setSettingsMap(s => ({ ...s, [field.key]: e.target.value }))}
                 placeholder={field.placeholder}
-                type={field.key.includes('key') || field.key.includes('secret') ? 'password' : 'text'}
+                type={field.key === 'pakasir_api_key' ? 'password' : 'text'}
               />
             </div>
           ))}

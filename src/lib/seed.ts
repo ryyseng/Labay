@@ -24,10 +24,9 @@ export async function seedDatabase() {
     { key: 'whatsapp', value: '6281234567890' },
     { key: 'instagram', value: '' },
     { key: 'telegram', value: '' },
+    { key: 'pakasir_project_slug', value: '' },
     { key: 'pakasir_api_key', value: '' },
-    { key: 'pakasir_merchant_id', value: '' },
     { key: 'pakasir_callback_url', value: '' },
-    { key: 'pakasir_secret_key', value: '' },
     { key: 'restock_threshold', value: '5' },
   ];
 

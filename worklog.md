@@ -1,30 +1,19 @@
 ---
 Task ID: 1
-Agent: Main Orchestrator
-Task: Build comprehensive premium account selling website with Pakasir API integration
+Agent: main
+Task: Update Pakasir API integration to simplified configuration (PROJECT_SLUG + API_KEY only)
 
 Work Log:
-- Explored project structure and existing setup
-- Designed and implemented Prisma database schema (Admin, Category, Product, Account, Transaction, Banner, Setting)
-- Pushed schema to SQLite database
-- Installed bcryptjs for password hashing
-- Created shared library files: pakasir.ts, auth.ts, seed.ts
-- Created SVG placeholder images for products, categories, and banners
-- Launched parallel subagents for backend API routes and frontend components
-- Backend agent created all 19 API routes (seed, public, transaction, webhook, admin)
-- Frontend agent created all 10 component files (store, page, header, footer, homepage, product-card, purchase-dialog, payment-page, check-transaction, admin-panel)
-- Fixed settings API response handling in Footer component
-- Updated layout.tsx metadata to match project theme
-- Verified all API endpoints work correctly
-- Lint passes with zero errors
+- Updated src/lib/pakasir.ts: Simplified config from 4 fields to 3 (project_slug, api_key, callback_url). Added project field to API request body.
+- Updated src/lib/seed.ts: Replaced pakasir_merchant_id and pakasir_secret_key with pakasir_project_slug
+- Updated src/components/AdminPanel.tsx SettingsTab: Changed from 4 fields to 3 fields with helpful descriptions
+- Updated src/app/api/transaction/create/route.ts: Proper handling for Pakasir response format data.data.qr_url
+- Updated src/app/api/pakasir/callback/route.ts: Support for order_id format, EXPIRED/CANCELLED statuses, duplicate prevention
+- Migrated existing DB settings, preserved API key, set project_slug from old merchant_id
+- Lint passes, dev server running, all APIs working
 
 Stage Summary:
-- Complete full-stack application built with Next.js 16, TypeScript, Prisma, Tailwind CSS, shadcn/ui
-- 19 API routes covering all functionality (public, admin, transaction, webhook)
-- 10 frontend components with Zustand state management
-- Pakasir API integration with QRIS payment, webhook callback, and auto delivery
-- Admin panel with 7 tabs: Dashboard, Categories, Products, Stock, Transactions, Banners, Settings
-- Product grid: 2 columns mobile, 3 columns md, 4 columns lg
-- Auto polling for payment status (every 5 seconds)
-- FIFO account delivery on successful payment
-- Default admin: username=admin, password=admin123
+- Pakasir integration now uses simplified config: PROJECT_SLUG + API_KEY (callback_url optional)
+- API request body includes project: PROJECT_SLUG as required by Pakasir
+- Response properly handles nested data.data.qr_url format
+- Webhook callback more robust with multiple status type support

@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  image     String?
+  order     Int       @default(0)
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+}
+
+model Product {
+  id               String    @id @default(cuid())
+  name             String
+  slug             String    @unique
+  description      String?
+  price            Int
+  image            String?
+  badge            String?   // TERLARIS, TERPOPULER, or null
+  categoryId       String
+  restockThreshold Int       @default(5)
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  category         Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  accounts         Account[]
+  transactions     Transaction[]
+}
+
+model Account {
+  id          String      @id @default(cuid())
+  email       String
+  password    String
+  keterangan  String?
+  delivered   Boolean     @default(false)
+  productId   String
+  transactionId String?  @unique
+  createdAt   DateTime    @default(now())
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+}
+
+model Transaction {
+  id           String   @id @default(cuid())
+  invoice      String   @unique
+  customerName String
+  customerPhone String
+  productId    String
+  amount       Int
+  status       String   @default("PENDING") // PENDING, SUCCESS, FAILED
+  qrUrl        String?
+  pakasirRef   String?
+  deliveredAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  product      Product  @relation(fields: [productId], references: [id])
+  account      Account?
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  image     String
+  title     String?
+  active    Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
